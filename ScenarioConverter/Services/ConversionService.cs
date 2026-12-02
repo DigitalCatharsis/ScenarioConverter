@@ -83,7 +83,8 @@ public sealed class ConversionService
                     code = x.Code,
                     message = x.Message,
                     line = x.Line
-                }))
+                }),
+                JsonOptions)
         };
 
         WriteAtomic(
@@ -181,7 +182,7 @@ public sealed class ConversionService
             try
             {
                 old = JsonNode.Parse(
-                    File.ReadAllText(path)) as JsonObject;
+                    File.ReadAllText(path, Encoding.UTF8)) as JsonObject;
             }
             catch
             {
@@ -342,6 +343,10 @@ public sealed class ConversionService
             ["registry_version"] = "1.0.0",
             ["source_file"] = Path.GetFileName(source),
             ["profile_name"] = profile.Name,
+
+            // Пути ресурсов относительно корневой папки проекта.
+            ["path_mode"] = "project_relative",
+
             ["resources"] = resources,
             ["orphaned_resources"] = orphaned
         };
@@ -418,9 +423,7 @@ public sealed class ConversionService
         finally
         {
             if (File.Exists(temp))
-            {
                 File.Delete(temp);
-            }
         }
     }
 

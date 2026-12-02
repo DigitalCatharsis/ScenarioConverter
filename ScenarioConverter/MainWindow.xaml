@@ -370,20 +370,40 @@
                                     </Grid>
                                 </GroupBox>
 
+                                <GroupBox Header="Корневая папка игрового проекта">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <TextBox x:Name="ProjectRootPathBox"
+                                             Grid.Column="0"
+                                             ToolTip="Корневая папка проекта игры"/>
+
+                                                                    <Button Grid.Column="1"
+                                            Content="Обзор…"
+                                            Click="BrowseProjectRoot_Click"/>
+                                    </Grid>
+                                </GroupBox>
+
                                 <GroupBox Header="Папка результата">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
+
                                         <TextBox x:Name="OutputPathBox"
-                                         Grid.Column="0"/>
-                                        <Button Grid.Column="1"
-                                        Content="Обзор…"
-                                        Click="BrowseOutput_Click"/>
+                                             Grid.Column="0"
+                                             ToolTip="Папка, в которую будут записаны JSON и реестр"/>
+
+                                                                    <Button Grid.Column="1"
+                                            Content="Обзор…"
+                                            Click="BrowseOutput_Click"/>
                                     </Grid>
                                 </GroupBox>
-
+                                
                                 <GroupBox Header="Профиль разметки">
                                     <StackPanel>
                                         <ComboBox x:Name="ProfileCombo"
@@ -751,16 +771,38 @@
                                                 ElementStyle="{StaticResource RegistryTextStyle}"
                                                 EditingElementStyle="{StaticResource RegistryEditingTextStyle}"/>
 
-                            <DataGridTemplateColumn Header="Статус"
-                                                    Width="135">
+                            <DataGridTemplateColumn Header="Статус" Width="150">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <ComboBox
-                                            ItemsSource="{Binding DataContext.StatusOptions, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
-                                            SelectedItem="{Binding Status, UpdateSourceTrigger=PropertyChanged}"
-                                            Background="#151922"
-                                            Foreground="#FFFFFF"
-                                            BorderBrush="#3A4352"/>
+                                                ItemsSource="{Binding DataContext.StatusOptions,
+                                                    RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                                SelectedItem="{Binding Status, UpdateSourceTrigger=PropertyChanged}"
+                                                Background="#FFFFFF"
+                                                Foreground="#202530"
+                                                BorderBrush="#9AA4B2"
+                                                Padding="4,2">
+
+                                            <ComboBox.ItemContainerStyle>
+                                                <Style TargetType="{x:Type ComboBoxItem}">
+                                                    <Setter Property="Background" Value="#FFFFFF"/>
+                                                    <Setter Property="Foreground" Value="#202530"/>
+                                                    <Setter Property="Padding" Value="6,5"/>
+
+                                                    <Style.Triggers>
+                                                        <Trigger Property="IsHighlighted" Value="True">
+                                                            <Setter Property="Background" Value="#DCE7F8"/>
+                                                            <Setter Property="Foreground" Value="#111827"/>
+                                                        </Trigger>
+
+                                                        <Trigger Property="IsSelected" Value="True">
+                                                            <Setter Property="Background" Value="#C9DAF5"/>
+                                                            <Setter Property="Foreground" Value="#111827"/>
+                                                        </Trigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </ComboBox.ItemContainerStyle>
+                                        </ComboBox>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
