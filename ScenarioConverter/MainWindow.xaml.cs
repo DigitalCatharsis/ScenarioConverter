@@ -299,8 +299,7 @@ public partial class MainWindow : Window
             Log(
                 "INFO",
                 $"Корневая папка проекта: {ProjectRootPathBox.Text}");
-
-            ValidateRegistryPaths();
+            ValidateRegistryPathsForUi();
         }
     }
 
@@ -362,7 +361,7 @@ public partial class MainWindow : Window
 
             SaveSettings();
 
-            ValidateRegistryPaths();
+            ValidateRegistryPathsForUi();
         }
         catch (Exception ex)
         {
@@ -450,7 +449,7 @@ public partial class MainWindow : Window
 
             SaveSettings();
 
-            ValidateRegistryPaths();
+            ValidateRegistryPathsForUi();
         }
         catch (Exception ex)
         {

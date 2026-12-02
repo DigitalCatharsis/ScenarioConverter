@@ -12,4 +12,9 @@
 	<ItemGroup>
 		<None Update="Profiles\**\*.json" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
+	<ItemGroup>
+		<Compile Update="MainWindow.ResourceValidation.cs">
+			<DependentUpon>MainWindow.xaml</DependentUpon>
+		</Compile>
+	</ItemGroup>
 </Project>

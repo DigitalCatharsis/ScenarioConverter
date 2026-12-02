@@ -96,8 +96,7 @@
                             </MultiTrigger>
 
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Foreground"
-                                        Value="#788397"/>
+                                <Setter Property="Foreground" Value="#788397"/>
                                 <Setter TargetName="TabBorder"
                                         Property="Opacity"
                                         Value="0.6"/>
@@ -223,10 +222,8 @@
             <Setter Property="Padding" Value="8,9"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="FontSize" Value="12"/>
-            <Setter Property="HorizontalContentAlignment"
-                    Value="Left"/>
-            <Setter Property="VerticalContentAlignment"
-                    Value="Center"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
 
         <!-- Ячейки таблицы -->
@@ -237,21 +234,16 @@
             <Setter Property="BorderBrush" Value="#303B4C"/>
             <Setter Property="BorderThickness" Value="0,0,0,1"/>
             <Setter Property="Padding" Value="7,5"/>
-            <Setter Property="VerticalContentAlignment"
-                    Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
             <Style.Triggers>
                 <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background"
-                            Value="#344D7B"/>
-                    <Setter Property="Foreground"
-                            Value="#FFFFFF"/>
+                    <Setter Property="Background" Value="#344D7B"/>
+                    <Setter Property="Foreground" Value="#FFFFFF"/>
                 </Trigger>
                 <Trigger Property="IsKeyboardFocusWithin" Value="True">
-                    <Setter Property="BorderBrush"
-                            Value="#7798E5"/>
-                    <Setter Property="BorderThickness"
-                            Value="1"/>
+                    <Setter Property="BorderBrush" Value="#7798E5"/>
+                    <Setter Property="BorderThickness" Value="1"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -266,18 +258,14 @@
             <Setter Property="BorderThickness" Value="0,0,0,1"/>
             <Style.Triggers>
                 <Trigger Property="AlternationIndex" Value="1">
-                    <Setter Property="Background"
-                            Value="#263244"/>
+                    <Setter Property="Background" Value="#263244"/>
                 </Trigger>
                 <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background"
-                            Value="#344D7B"/>
-                    <Setter Property="Foreground"
-                            Value="#FFFFFF"/>
+                    <Setter Property="Background" Value="#344D7B"/>
+                    <Setter Property="Foreground" Value="#FFFFFF"/>
                 </Trigger>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background"
-                            Value="#30415A"/>
+                    <Setter Property="Background" Value="#30415A"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -301,6 +289,36 @@
             <Setter Property="SelectionBrush" Value="#4967B8"/>
         </Style>
 
+        <!-- Подсветка результата проверки пути -->
+        <Style x:Key="ResourcePathCellStyle"
+               TargetType="{x:Type DataGridCell}"
+               BasedOn="{StaticResource RegistryCellStyle}">
+            <Setter Property="ToolTip"
+                    Value="{Binding PathValidationMessage}"/>
+
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding PathValidationState}"
+                             Value="Found">
+                    <Setter Property="Background" Value="#183B2B"/>
+                </DataTrigger>
+
+                <DataTrigger Binding="{Binding PathValidationState}"
+                             Value="Missing">
+                    <Setter Property="Background" Value="#493A1B"/>
+                </DataTrigger>
+
+                <DataTrigger Binding="{Binding PathValidationState}"
+                             Value="Invalid">
+                    <Setter Property="Background" Value="#4A2228"/>
+                </DataTrigger>
+
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="#344D7B"/>
+                    <Setter Property="Foreground" Value="#FFFFFF"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
     </Window.Resources>
 
     <Grid Margin="18">
@@ -316,7 +334,7 @@
                            FontSize="26"
                            FontWeight="SemiBold"/>
                 <TextBlock Text="Markdown → сценарные данные и реестр ресурсов"
-                           Foreground="{StaticResource MutedBrush}"
+                           Foreground="{StaticResource UiMutedBrush}"
                            Margin="0,3,0,0"/>
             </StackPanel>
             <Border DockPanel.Dock="Right"
@@ -361,29 +379,12 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <TextBox x:Name="SourcePathBox"
-                                         Grid.Column="0"
-                                         MinWidth="350"
-                                         ToolTip="Перетащите сюда .md или выберите файл"/>
+                                                 Grid.Column="0"
+                                                 MinWidth="350"
+                                                 ToolTip="Перетащите сюда .md или выберите файл"/>
                                         <Button Grid.Column="1"
-                                        Content="Обзор…"
-                                        Click="BrowseSource_Click"/>
-                                    </Grid>
-                                </GroupBox>
-
-                                <GroupBox Header="Корневая папка игрового проекта">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-
-                                        <TextBox x:Name="ProjectRootPathBox"
-                                             Grid.Column="0"
-                                             ToolTip="Корневая папка проекта игры"/>
-
-                                                                    <Button Grid.Column="1"
-                                            Content="Обзор…"
-                                            Click="BrowseProjectRoot_Click"/>
+                                                Content="Обзор…"
+                                                Click="BrowseSource_Click"/>
                                     </Grid>
                                 </GroupBox>
 
@@ -393,38 +394,35 @@
                                             <ColumnDefinition/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-
                                         <TextBox x:Name="OutputPathBox"
-                                             Grid.Column="0"
-                                             ToolTip="Папка, в которую будут записаны JSON и реестр"/>
-
-                                                                    <Button Grid.Column="1"
-                                            Content="Обзор…"
-                                            Click="BrowseOutput_Click"/>
+                                                 Grid.Column="0"/>
+                                        <Button Grid.Column="1"
+                                                Content="Обзор…"
+                                                Click="BrowseOutput_Click"/>
                                     </Grid>
                                 </GroupBox>
-                                
+
                                 <GroupBox Header="Профиль разметки">
                                     <StackPanel>
                                         <ComboBox x:Name="ProfileCombo"
-                                          DisplayMemberPath="Name"
-                                          Foreground="#202938"
-                                          Background="#FFFFFF"
-                                          SelectionChanged="ProfileCombo_SelectionChanged"/>
+                                                  DisplayMemberPath="Name"
+                                                  Foreground="#202938"
+                                                  Background="#FFFFFF"
+                                                  SelectionChanged="ProfileCombo_SelectionChanged"/>
 
                                         <TextBlock x:Name="ProfileDescription"
-                                           TextWrapping="Wrap"
-                                           Foreground="{StaticResource MutedBrush}"
-                                           Margin="2,8,2,0"/>
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{StaticResource UiMutedBrush}"
+                                                   Margin="2,8,2,0"/>
 
                                         <DockPanel Margin="0,8,0,0">
                                             <TextBlock x:Name="ProfilePathLabel"
-                                               Foreground="{StaticResource MutedBrush}"
-                                               VerticalAlignment="Center"
-                                               TextTrimming="CharacterEllipsis"/>
+                                                       Foreground="{StaticResource UiMutedBrush}"
+                                                       VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis"/>
                                             <Button DockPanel.Dock="Right"
-                                            Content="Открыть профиль"
-                                            Click="OpenProfile_Click"/>
+                                                    Content="Открыть профиль"
+                                                    Click="OpenProfile_Click"/>
                                         </DockPanel>
                                     </StackPanel>
                                 </GroupBox>
@@ -432,38 +430,37 @@
                                 <GroupBox Header="Что создавать">
                                     <WrapPanel>
                                         <CheckBox x:Name="GenerateJsonCheck"
-                                          Content="Основной JSON"
-                                          IsChecked="True"/>
+                                                  Content="Основной JSON"
+                                                  IsChecked="True"/>
                                         <CheckBox x:Name="GenerateRegistryCheck"
-                                          Content="Реестр ресурсов"
-                                          IsChecked="True"/>
+                                                  Content="Реестр ресурсов"
+                                                  IsChecked="True"/>
                                         <CheckBox x:Name="PreserveRegistryCheck"
-                                          Content="Сохранять заполненные поля реестра"
-                                          IsChecked="True"/>
+                                                  Content="Сохранять заполненные поля реестра"
+                                                  IsChecked="True"/>
                                         <CheckBox x:Name="StrictModeCheck"
-                                          Content="Строгая проверка (не создавать файлы при ошибках)"
-                                          IsChecked="True"/>
+                                                  Content="Строгая проверка (не создавать файлы при ошибках)"
+                                                  IsChecked="True"/>
                                         <CheckBox x:Name="OpenOutputCheck"
-                                          Content="Открыть папку после завершения"/>
+                                                  Content="Открыть папку после завершения"/>
                                     </WrapPanel>
                                 </GroupBox>
 
                                 <Border Background="#202B3A"
-                                CornerRadius="8"
-                                Padding="14"
-                                Margin="0,0,0,12">
+                                        CornerRadius="8"
+                                        Padding="14"
+                                        Margin="0,0,0,12">
                                     <StackPanel>
                                         <TextBlock Text="Подсказка"
-                                           FontWeight="SemiBold"
-                                           Foreground="#BBD0FF"/>
+                                                   FontWeight="SemiBold"
+                                                   Foreground="#BBD0FF"/>
                                         <TextBlock
-                                    Text="Профиль определяет грамматику сценария: теги, типы выборов и допустимые эмоции. Для другого проекта создайте отдельный JSON-профиль — исходные пути и имена файлов не зашиты в программу."
-                                    TextWrapping="Wrap"
-                                    Foreground="{StaticResource MutedBrush}"
-                                    Margin="0,5,0,0"/>
+                                            Text="Профиль определяет грамматику сценария: теги, типы выборов и допустимые эмоции. Для другого проекта создайте отдельный JSON-профиль — исходные пути и имена файлов не зашиты в программу."
+                                            TextWrapping="Wrap"
+                                            Foreground="{StaticResource UiMutedBrush}"
+                                            Margin="0,5,0,0"/>
                                     </StackPanel>
                                 </Border>
-
                             </StackPanel>
                         </ScrollViewer>
 
@@ -498,13 +495,13 @@
 
                         <UniformGrid Columns="2" Rows="3">
 
-                            <Border Background="{StaticResource PanelAltBrush}"
+                            <Border Background="{StaticResource UiPanelAltBrush}"
                                     CornerRadius="8"
                                     Padding="12"
                                     Margin="3">
                                 <StackPanel>
                                     <TextBlock Text="Узлы"
-                                               Foreground="{StaticResource MutedBrush}"/>
+                                               Foreground="{StaticResource UiMutedBrush}"/>
                                     <TextBlock x:Name="NodesStat"
                                                Text="—"
                                                FontSize="24"
@@ -512,13 +509,13 @@
                                 </StackPanel>
                             </Border>
 
-                            <Border Background="{StaticResource PanelAltBrush}"
+                            <Border Background="{StaticResource UiPanelAltBrush}"
                                     CornerRadius="8"
                                     Padding="12"
                                     Margin="3">
                                 <StackPanel>
                                     <TextBlock Text="Меню"
-                                               Foreground="{StaticResource MutedBrush}"/>
+                                               Foreground="{StaticResource UiMutedBrush}"/>
                                     <TextBlock x:Name="MenusStat"
                                                Text="—"
                                                FontSize="24"
@@ -526,13 +523,13 @@
                                 </StackPanel>
                             </Border>
 
-                            <Border Background="{StaticResource PanelAltBrush}"
+                            <Border Background="{StaticResource UiPanelAltBrush}"
                                     CornerRadius="8"
                                     Padding="12"
                                     Margin="3">
                                 <StackPanel>
                                     <TextBlock Text="Выборы"
-                                               Foreground="{StaticResource MutedBrush}"/>
+                                               Foreground="{StaticResource UiMutedBrush}"/>
                                     <TextBlock x:Name="ChoicesStat"
                                                Text="—"
                                                FontSize="24"
@@ -540,13 +537,13 @@
                                 </StackPanel>
                             </Border>
 
-                            <Border Background="{StaticResource PanelAltBrush}"
+                            <Border Background="{StaticResource UiPanelAltBrush}"
                                     CornerRadius="8"
                                     Padding="12"
                                     Margin="3">
                                 <StackPanel>
                                     <TextBlock Text="Кадры"
-                                               Foreground="{StaticResource MutedBrush}"/>
+                                               Foreground="{StaticResource UiMutedBrush}"/>
                                     <TextBlock x:Name="FramesStat"
                                                Text="—"
                                                FontSize="24"
@@ -554,13 +551,13 @@
                                 </StackPanel>
                             </Border>
 
-                            <Border Background="{StaticResource PanelAltBrush}"
+                            <Border Background="{StaticResource UiPanelAltBrush}"
                                     CornerRadius="8"
                                     Padding="12"
                                     Margin="3">
                                 <StackPanel>
                                     <TextBlock Text="Звуки"
-                                               Foreground="{StaticResource MutedBrush}"/>
+                                               Foreground="{StaticResource UiMutedBrush}"/>
                                     <TextBlock x:Name="SoundsStat"
                                                Text="—"
                                                FontSize="24"
@@ -568,13 +565,13 @@
                                 </StackPanel>
                             </Border>
 
-                            <Border Background="{StaticResource PanelAltBrush}"
+                            <Border Background="{StaticResource UiPanelAltBrush}"
                                     CornerRadius="8"
                                     Padding="12"
                                     Margin="3">
                                 <StackPanel>
                                     <TextBlock Text="Ошибки / предупреждения"
-                                               Foreground="{StaticResource MutedBrush}"/>
+                                               Foreground="{StaticResource UiMutedBrush}"/>
                                     <TextBlock x:Name="IssuesStat"
                                                Text="—"
                                                FontSize="24"
@@ -595,7 +592,7 @@
                             <TextBlock x:Name="StatusText"
                                        Text="Перетащите Markdown-файл в окно или выберите его через «Обзор…»."
                                        TextWrapping="Wrap"
-                                       Foreground="{StaticResource MutedBrush}"/>
+                                       Foreground="{StaticResource UiMutedBrush}"/>
                         </Border>
 
                         <Button Content="Копировать сводку проверки"
@@ -660,7 +657,7 @@
                                 <TextBlock FontFamily="Cascadia Mono, Consolas"
                                            FontSize="12"
                                            TextWrapping="Wrap">
-                                    <Run Text="{Binding Time, StringFormat='{}{0:HH:mm:ss}'}"     
+                                    <Run Text="{Binding Time, StringFormat='{}{0:HH:mm:ss}'}"
                                          Foreground="#788397"/>
                                     <Run Text=" " Foreground="#788397"/>
                                     <Run Text="{Binding Level, StringFormat=[{0}] }"
@@ -675,7 +672,7 @@
 
                     <TextBlock Grid.Row="2"
                                Text="Ошибки выделяются красным, предупреждения — жёлтым, успешные операции — зелёным."
-                               Foreground="{StaticResource MutedBrush}"
+                               Foreground="{StaticResource UiMutedBrush}"
                                Margin="2,8,0,0"/>
                 </Grid>
             </TabItem>
@@ -685,61 +682,88 @@
                 <Grid Margin="14">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
-                        <RowDefinition/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <DockPanel Margin="0,0,0,10">
+                    <!-- Строка 0: Заголовок и кнопки -->
+                    <DockPanel Grid.Row="0" Margin="0,0,0,10">
                         <StackPanel>
                             <TextBlock Text="Редактор реестра ресурсов"
-                                       FontSize="17"
-                                       FontWeight="SemiBold"/>
+                           FontSize="17"
+                           FontWeight="SemiBold"/>
 
                             <TextBlock
-                                Text="Заполняйте пути, статус производства и заметки. При повторной конвертации эти поля сохраняются по Resource ID."
-                                Foreground="{StaticResource MutedBrush}"
-                                Margin="0,4,0,0"/>
+                    Text="Заполняйте пути, статус производства и заметки. При повторной конвертации эти поля сохраняются по Resource ID."
+                    Foreground="{StaticResource UiMutedBrush}"
+                    Margin="0,4,0,0"/>
                         </StackPanel>
 
                         <StackPanel DockPanel.Dock="Right"
-                                    Orientation="Horizontal">
+                        Orientation="Horizontal"
+                        VerticalAlignment="Center">
                             <Button Content="Открыть реестр…"
-                                    Click="OpenRegistry_Click"/>
+                        Click="OpenRegistry_Click"/>
+
+                            <Button Content="Проверить пути"
+                        Click="ValidateRegistryPaths_Click"/>
+
                             <Button Content="Сохранить"
-                                    Background="#4967B8"
-                                    BorderBrush="#6685DA"
-                                    Click="SaveRegistry_Click"/>
+                        Background="#4967B8"
+                        BorderBrush="#6685DA"
+                        Click="SaveRegistry_Click"/>
                         </StackPanel>
                     </DockPanel>
 
+                    <!-- Строка 1: Корневая папка проекта -->
+                    <GroupBox Grid.Row="1"
+                  Header="Корневая папка проекта"
+                  Margin="0,0,0,10">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="ProjectRootPathBox"
+         Grid.Column="0"
+         VerticalAlignment="Center"
+         IsReadOnly="True"
+         ToolTip="Папка, относительно которой проверяются пути к файлам"/>
+                            <Button Grid.Column="1"
+                        Content="Обзор…"
+                        Click="BrowseProjectRoot_Click"/>
+                        </Grid>
+                    </GroupBox>
+
+                    <!-- Строка 2: Таблица реестра -->
                     <DataGrid x:Name="RegistryGrid"
-                              Grid.Row="1"
-                              ItemsSource="{Binding ResourceEntries}"
-                              AutoGenerateColumns="False"
-                              CanUserAddRows="False"
-                              CanUserDeleteRows="False"
-                              Background="#151922"
-                              Foreground="#E7EAF0"
-                              BorderBrush="#3A4352"
-                              RowBackground="#202530"
-                              AlternatingRowBackground="#252D3A"
-                              AlternationCount="2"
-                              GridLinesVisibility="Horizontal"
-                              HeadersVisibility="Column"
-                              SelectionMode="Single"
-                              SelectionUnit="FullRow"
-                              ColumnHeaderStyle="{StaticResource RegistryHeaderStyle}"
-                              CellStyle="{StaticResource RegistryCellStyle}"
-                              RowStyle="{StaticResource RegistryRowStyle}">
+                  Grid.Row="2"
+                  ItemsSource="{Binding ResourceEntries}"
+                  AutoGenerateColumns="False"
+                  CanUserAddRows="False"
+                  CanUserDeleteRows="False"
+                  Background="#151922"
+                  Foreground="#E7EAF0"
+                  BorderBrush="#3A4352"
+                  RowBackground="#202530"
+                  AlternatingRowBackground="#252D3A"
+                  AlternationCount="2"
+                  GridLinesVisibility="Horizontal"
+                  HeadersVisibility="Column"
+                  SelectionMode="Single"
+                  SelectionUnit="FullRow"
+                  ColumnHeaderStyle="{StaticResource RegistryHeaderStyle}"
+                  CellStyle="{StaticResource RegistryCellStyle}"
+                  RowStyle="{StaticResource RegistryRowStyle}">
 
                         <DataGrid.Resources>
                             <Style TargetType="{x:Type TextBlock}"
-                                   BasedOn="{StaticResource RegistryTextStyle}"/>
+                       BasedOn="{StaticResource RegistryTextStyle}"/>
                             <Style TargetType="{x:Type TextBox}"
-                                   BasedOn="{StaticResource RegistryEditingTextStyle}"/>
+                       BasedOn="{StaticResource RegistryEditingTextStyle}"/>
                             <Style TargetType="{x:Type ComboBox}">
-                                <Setter Property="Background" Value="#151C27"/>
-                                <Setter Property="Foreground" Value="#FFFFFF"/>
+                                <Setter Property="Foreground" Value="#202938"/>
                                 <Setter Property="BorderBrush" Value="#52647E"/>
                                 <Setter Property="Padding" Value="4,2"/>
                             </Style>
@@ -748,85 +772,74 @@
                         <DataGrid.Columns>
 
                             <DataGridTextColumn Header="Resource ID"
-                                                Binding="{Binding ResourceId}"
-                                                IsReadOnly="True"
-                                                Width="230"
-                                                ElementStyle="{StaticResource RegistryTextStyle}"/>
+                                    Binding="{Binding ResourceId}"
+                                    IsReadOnly="True"
+                                    Width="230"
+                                    ElementStyle="{StaticResource RegistryTextStyle}"/>
 
                             <DataGridTextColumn Header="Тип"
-                                                Binding="{Binding Type}"
-                                                IsReadOnly="True"
-                                                Width="125"
-                                                ElementStyle="{StaticResource RegistryTextStyle}"/>
+                                    Binding="{Binding Type}"
+                                    IsReadOnly="True"
+                                    Width="125"
+                                    ElementStyle="{StaticResource RegistryTextStyle}"/>
 
                             <DataGridTextColumn Header="Описание"
-                                                Binding="{Binding Label}"
-                                                IsReadOnly="True"
-                                                Width="230"
-                                                ElementStyle="{StaticResource RegistryTextStyle}"/>
+                                    Binding="{Binding Label}"
+                                    IsReadOnly="True"
+                                    Width="230"
+                                    ElementStyle="{StaticResource RegistryTextStyle}"/>
 
                             <DataGridTextColumn Header="Путь к файлу"
-                                                Binding="{Binding Path, UpdateSourceTrigger=PropertyChanged}"
-                                                Width="2*"
-                                                ElementStyle="{StaticResource RegistryTextStyle}"
-                                                EditingElementStyle="{StaticResource RegistryEditingTextStyle}"/>
+                                    Binding="{Binding Path, UpdateSourceTrigger=PropertyChanged}"
+                                    Width="2*"
+                                    ElementStyle="{StaticResource RegistryTextStyle}"
+                                    EditingElementStyle="{StaticResource RegistryEditingTextStyle}"
+                                    CellStyle="{StaticResource ResourcePathCellStyle}"/>
 
-                            <DataGridTemplateColumn Header="Статус" Width="150">
+                            <DataGridTemplateColumn Header="Статус"
+                                        Width="135">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <ComboBox
-                                                ItemsSource="{Binding DataContext.StatusOptions,
-                                                    RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
-                                                SelectedItem="{Binding Status, UpdateSourceTrigger=PropertyChanged}"
-                                                Background="#FFFFFF"
-                                                Foreground="#202530"
-                                                BorderBrush="#9AA4B2"
-                                                Padding="4,2">
-
-                                            <ComboBox.ItemContainerStyle>
-                                                <Style TargetType="{x:Type ComboBoxItem}">
-                                                    <Setter Property="Background" Value="#FFFFFF"/>
-                                                    <Setter Property="Foreground" Value="#202530"/>
-                                                    <Setter Property="Padding" Value="6,5"/>
-
-                                                    <Style.Triggers>
-                                                        <Trigger Property="IsHighlighted" Value="True">
-                                                            <Setter Property="Background" Value="#DCE7F8"/>
-                                                            <Setter Property="Foreground" Value="#111827"/>
-                                                        </Trigger>
-
-                                                        <Trigger Property="IsSelected" Value="True">
-                                                            <Setter Property="Background" Value="#C9DAF5"/>
-                                                            <Setter Property="Foreground" Value="#111827"/>
-                                                        </Trigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </ComboBox.ItemContainerStyle>
-                                        </ComboBox>
+                                ItemsSource="{Binding DataContext.StatusOptions, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                SelectedItem="{Binding Status, UpdateSourceTrigger=PropertyChanged}"
+                                Foreground="#202938"
+                                BorderBrush="#3A4352"/>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
 
                             <DataGridTextColumn Header="Заметки"
-                                                Binding="{Binding Notes, UpdateSourceTrigger=PropertyChanged}"
-                                                Width="2*"
-                                                ElementStyle="{StaticResource RegistryTextStyle}"
-                                                EditingElementStyle="{StaticResource RegistryEditingTextStyle}"/>
+                                    Binding="{Binding Notes, UpdateSourceTrigger=PropertyChanged}"
+                                    Width="2*"
+                                    ElementStyle="{StaticResource RegistryTextStyle}"
+                                    EditingElementStyle="{StaticResource RegistryEditingTextStyle}"/>
 
                         </DataGrid.Columns>
                     </DataGrid>
 
-                    <DockPanel Grid.Row="2"
-                               Margin="0,8,0,0">
+                    <!-- Строка 3: Нижняя панель статуса -->
+                    <DockPanel Grid.Row="3"
+                   Margin="0,8,0,0">
                         <TextBlock x:Name="RegistryStatusText"
-                                   Text="Реестр не загружен."
-                                   Foreground="{StaticResource MutedBrush}"
-                                   VerticalAlignment="Center"/>
+                       Text="Реестр не загружен."
+                       Foreground="{StaticResource UiMutedBrush}"
+                       TextTrimming="CharacterEllipsis"
+                       VerticalAlignment="Center"/>
+
+                        <TextBlock x:Name="RegistryValidationText"
+                       DockPanel.Dock="Right"
+                       Text="Пути ещё не проверялись."
+                       Foreground="{StaticResource UiMutedBrush}"
+                       Margin="16,0,0,0"
+                       VerticalAlignment="Center"/>
 
                         <TextBlock x:Name="RegistryCountText"
-                                   DockPanel.Dock="Right"
-                                   Text="Ресурсов: 0"
-                                   Foreground="{StaticResource MutedBrush}"/>
+                       DockPanel.Dock="Right"
+                       Text="Ресурсов: 0"
+                       Foreground="{StaticResource UiMutedBrush}"
+                       Margin="16,0,0,0"
+                       VerticalAlignment="Center"/>
                     </DockPanel>
                 </Grid>
             </TabItem>
@@ -839,7 +852,7 @@
                                FontWeight="SemiBold"/>
 
                     <TextBlock TextWrapping="Wrap"
-                               Foreground="{StaticResource MutedBrush}"
+                               Foreground="{StaticResource UiMutedBrush}"
                                Margin="0,8,0,16"
                                Text="Профиль описывает правила конкретного сценарного Markdown: допустимые эмоции, теги, типы выборов и названия атрибутов. Профиль RESONANCE — пример. Для нового проекта скопируйте JSON-профиль, измените правила и выберите его на вкладке «Конвертация»."/>
 
@@ -848,7 +861,7 @@
 
                     <TextBlock x:Name="ProfilesFolderText"
                                TextWrapping="Wrap"
-                               Foreground="{StaticResource MutedBrush}"
+                               Foreground="{StaticResource UiMutedBrush}"
                                Margin="0,4,0,12"/>
 
                     <WrapPanel>
@@ -876,7 +889,7 @@
         <DockPanel Grid.Row="2"
                    Margin="2,12,2,0">
             <TextBlock Text="ScenarioConverter · локальная обработка файлов"
-                       Foreground="{StaticResource MutedBrush}"
+                       Foreground="{StaticResource UiMutedBrush}"
                        VerticalAlignment="Center"/>
 
             <ProgressBar x:Name="BusyBar"
