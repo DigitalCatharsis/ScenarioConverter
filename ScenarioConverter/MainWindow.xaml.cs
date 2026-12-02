@@ -24,6 +24,7 @@ public partial class MainWindow : Window
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "ScenarioConverter", "Profiles");
     private readonly List<(ConversionProfile Profile, string Path)> _profiles = new();
+    private string _lastValidationSummary = "Сводка проверки ещё не сформирована.";
 
     public MainWindow()
     {
@@ -187,6 +188,58 @@ public partial class MainWindow : Window
         Log("SUCCESS", $"Журнал экспортирован: {d.FileName}");
     }
 
+    private static string FormatLogEntry(LogEntry entry) =>
+        $"{entry.Time:yyyy-MM-dd HH:mm:ss} [{entry.Level}] {entry.Message}";
+
+    private void CopySelectedLog_Click(object sender, RoutedEventArgs e)
+    {
+        var selected = LogList.SelectedItems.Cast<LogEntry>().ToList();
+        if (selected.Count == 0)
+        {
+            Log("WARN", "В журнале нет выбранных записей для копирования.");
+            return;
+        }
+
+        System.Windows.Clipboard.SetText(string.Join(Environment.NewLine, selected.Select(FormatLogEntry)));
+        Log("SUCCESS", $"Скопировано записей: {selected.Count}.");
+    }
+
+    private void CopyErrorsLog_Click(object sender, RoutedEventArgs e)
+    {
+        var entries = LogEntries.Where(x => x.Level == "ERROR").ToList();
+        if (entries.Count == 0)
+        {
+            Log("INFO", "В журнале нет ошибок для копирования.");
+            return;
+        }
+
+        System.Windows.Clipboard.SetText(string.Join(Environment.NewLine, entries.Select(FormatLogEntry)));
+        Log("SUCCESS", $"Скопировано ошибок: {entries.Count}.");
+    }
+
+    private void CopyAllLog_Click(object sender, RoutedEventArgs e)
+    {
+        if (LogEntries.Count == 0) return;
+        System.Windows.Clipboard.SetText(string.Join(Environment.NewLine, LogEntries.Select(FormatLogEntry)));
+        Log("SUCCESS", $"Скопировано записей журнала: {LogEntries.Count}.");
+    }
+
+    private void CopySummary_Click(object sender, RoutedEventArgs e)
+    {
+        System.Windows.Clipboard.SetText(_lastValidationSummary);
+        Log("SUCCESS", "Сводка проверки скопирована в буфер обмена.");
+    }
+
+    private void LogList_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.C &&
+            (System.Windows.Input.Keyboard.Modifiers & System.Windows.Input.ModifierKeys.Control) == System.Windows.Input.ModifierKeys.Control)
+        {
+            CopySelectedLog_Click(sender, new RoutedEventArgs());
+            e.Handled = true;
+        }
+    }
+
     private void ClearLog_Click(object sender, RoutedEventArgs e) => LogEntries.Clear();
 
     private async void Validate_Click(object sender, RoutedEventArgs e) => await RunConversionAsync(validateOnly: true);
@@ -261,6 +314,8 @@ public partial class MainWindow : Window
                 );
             }
 
+            _lastValidationSummary = BuildValidationSummary(result, source, validateOnly);
+
             if (result.ErrorCount == 0)
             {
                 Log("SUCCESS",
@@ -328,6 +383,46 @@ public partial class MainWindow : Window
         }
     }
 
+
+    private static string BuildValidationSummary(
+        ConversionOutcome result,
+        string source,
+        bool validateOnly)
+    {
+        var lines = new List<string>
+        {
+            "SCENARIO CONVERTER — ОТЧЁТ ПРОВЕРКИ",
+            $"Дата: {DateTime.Now:yyyy-MM-dd HH:mm:ss}",
+            $"Режим: {(validateOnly ? "проверка" : "конвертация")}",
+            $"Исходный файл: {source}",
+            $"SHA-256: {result.SourceHash}",
+            "",
+            $"Узлы: {CountAllNodes(result.Parsed.Nodes)}",
+            $"Меню: {result.Parsed.Menus.Count}",
+            $"Выборы: {result.Parsed.Menus.Sum(m => CountChoices((JsonArray)m["choices"]!))}",
+            $"Кадры: {result.Parsed.Frames.Count}",
+            $"Звуки: {result.Parsed.Sounds.Count}",
+            $"Игровые переходы: {result.Parsed.Gameplay.Count}",
+            $"Ошибки: {result.ErrorCount}",
+            $"Предупреждения: {result.WarningCount}",
+            $"Отчёт JSON: {result.ValidationPath}"
+        };
+
+        if (result.Parsed.Issues.Count > 0)
+        {
+            lines.Add("");
+            lines.Add("ДИАГНОСТИКА:");
+            lines.AddRange(result.Parsed.Issues.Select(issue =>
+                $"{issue.Severity} | {(issue.Line is null ? "" : $"Строка {issue.Line} | ")}{issue.Code} — {issue.Message}"));
+        }
+        else
+        {
+            lines.Add("");
+            lines.Add("Ошибок и предупреждений нет.");
+        }
+
+        return string.Join(Environment.NewLine, lines);
+    }
 
     private static string NormalizePath(string raw)
     {

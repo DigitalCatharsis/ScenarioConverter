@@ -605,10 +605,18 @@ public sealed class MarkdownScenarioParser
                                     lineNo);
                             }
 
+                            bool isReturn = payload
+                                .Split(';')
+                                .Any(part => string.Equals(
+                                    part.Trim(),
+                                    "возврат_к_новелле",
+                                    StringComparison.OrdinalIgnoreCase));
+
                             var node = new JsonObject
                             {
                                 ["type"] = "gameplay",
-                                ["source_line"] = lineNo
+                                ["source_line"] = lineNo,
+                                ["возврат_к_новелле"] = isReturn
                             };
 
                             foreach (var kv in attributes)
@@ -618,9 +626,9 @@ public sealed class MarkdownScenarioParser
 
                             foreach (string semantic in new[]
                             {
-                            "transfer_flags",
-                            "accept_flags"
-                        })
+                                "transfer_flags",
+                                "accept_flags"
+                            })
                             {
                                 string key =
                                     _profile.AttributeMap.GetValueOrDefault(semantic, semantic);
@@ -983,20 +991,95 @@ public sealed class MarkdownScenarioParser
     private void ValidateIds()
     {
         CheckUnique(
-            _result.Menus.Select(x => x["id"]?.ToString()),
+            _result.Menus.Select(x => (x["id"]?.ToString(), (int?)x["source_line"])),
             "MENU_ID_DUPLICATE");
 
         CheckUnique(
-            _result.Frames.Select(x => x?["id"]?.ToString()),
+            _result.Frames.Select(x => (x?["id"]?.ToString(), (int?)x?["source_line"])),
             "FRAME_ID_DUPLICATE");
 
         CheckUnique(
-            _result.Sounds.Select(x => x?["id"]?.ToString()),
+            _result.Sounds.Select(x => (x?["id"]?.ToString(), (int?)x?["source_line"])),
             "SOUND_ID_DUPLICATE");
 
+        var gameplayEntries = _result.Gameplay
+            .Where(x =>
+                !bool.TryParse(
+                    x?["возврат_к_новелле"]?.ToString(),
+                    out bool isReturn)
+                || !isReturn)
+            .ToList();
+
         CheckUnique(
-            _result.Gameplay.Select(x => x?["id"]?.ToString()),
+            gameplayEntries.Select(x =>
+                (x?["id"]?.ToString(), (int?)x?["source_line"])),
             "GAMEPLAY_ID_DUPLICATE");
+
+        var gameplayReturns = _result.Gameplay
+            .Where(x =>
+                bool.TryParse(
+                    x?["возврат_к_новелле"]?.ToString(),
+                    out bool isReturn)
+                && isReturn)
+            .ToList();
+
+        var entryIds = gameplayEntries
+            .Where(x => !string.IsNullOrWhiteSpace(x?["id"]?.ToString()))
+            .GroupBy(x => x!["id"]!.ToString()!)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        var returnIds = gameplayReturns
+            .Where(x => !string.IsNullOrWhiteSpace(x?["id"]?.ToString()))
+            .GroupBy(x => x!["id"]!.ToString()!)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        foreach (var entry in gameplayEntries)
+        {
+            string? id = entry?["id"]?.ToString();
+            int? line = (int?)entry?["source_line"];
+
+            if (string.IsNullOrWhiteSpace(id))
+                continue;
+
+            int returnCount = returnIds.TryGetValue(id, out var returns)
+                ? returns.Count
+                : 0;
+
+            if (returnCount == 0)
+            {
+                AddIssue(
+                    "ERROR",
+                    "GAMEPLAY_RETURN_MISSING",
+                    $"Для игрового перехода {id} отсутствует тег возврата.",
+                    line);
+            }
+            else if (returnCount > 1)
+            {
+                AddIssue(
+                    "ERROR",
+                    "GAMEPLAY_RETURN_DUPLICATE",
+                    $"Для игрового перехода {id} найдено несколько тегов возврата.",
+                    line);
+            }
+        }
+
+        foreach (var gameplayReturn in gameplayReturns)
+        {
+            string? id = gameplayReturn?["id"]?.ToString();
+            int? line = (int?)gameplayReturn?["source_line"];
+
+            if (string.IsNullOrWhiteSpace(id))
+                continue;
+
+            if (!entryIds.ContainsKey(id))
+            {
+                AddIssue(
+                    "ERROR",
+                    "GAMEPLAY_ENTRY_MISSING",
+                    $"Тег возврата {id} не имеет соответствующего входа.",
+                    line);
+            }
+        }
 
         var choiceIds = new List<string>();
 
@@ -1104,18 +1187,30 @@ public sealed class MarkdownScenarioParser
     }
 
     private void CheckUnique(
-        IEnumerable<string?> ids,
+        IEnumerable<(string? Id, int? Line)> entries,
         string code)
     {
-        foreach (var group in ids
-            .Where(x => !string.IsNullOrWhiteSpace(x))
-            .GroupBy(x => x!)
+        foreach (var group in entries
+            .Where(x => !string.IsNullOrWhiteSpace(x.Id))
+            .GroupBy(x => x.Id!, StringComparer.Ordinal)
             .Where(g => g.Count() > 1))
         {
+            int[] lines = group
+                .Where(x => x.Line.HasValue)
+                .Select(x => x.Line!.Value)
+                .Distinct()
+                .OrderBy(x => x)
+                .ToArray();
+
+            string lineText = lines.Length > 0
+                ? $" Строки: {string.Join(", ", lines)}."
+                : "";
+
             AddIssue(
                 "ERROR",
                 code,
-                $"Повторяется ID: {group.Key}");
+                $"Повторяется ID: {group.Key}.{lineText}",
+                lines.Length > 0 ? lines[0] : null);
         }
     }
 

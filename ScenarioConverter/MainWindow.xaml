@@ -2,10 +2,10 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="ScenarioConverter"
-        Height="900"
-        Width="1280"
-        MinHeight="850"
-        MinWidth="1180"
+        Height="820"
+        Width="1180"
+        MinHeight="620"
+        MinWidth="820"
         WindowStartupLocation="CenterScreen"
         AllowDrop="True"
         Background="#111722"
@@ -14,7 +14,7 @@
         Drop="Window_Drop"
         Closing="Window_Closing">
 
-    <Window.Resources>        
+    <Window.Resources>
         <!-- Цветовая палитра -->
         <SolidColorBrush x:Key="UiBackgroundBrush" Color="#111722"/>
         <SolidColorBrush x:Key="UiPanelBrush" Color="#1B2431"/>
@@ -344,105 +344,118 @@
                         <ColumnDefinition Width="0.9*"/>
                     </Grid.ColumnDefinitions>
 
-                    <StackPanel Grid.Column="0">
+                    <Grid Grid.Column="0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
 
-                        <GroupBox Header="Исходный сценарный файл">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBox x:Name="SourcePathBox"
+                        <ScrollViewer Grid.Row="0"
+                                      VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel>
+                                <GroupBox Header="Исходный сценарный файл">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="SourcePathBox"
                                          Grid.Column="0"
                                          MinWidth="350"
                                          ToolTip="Перетащите сюда .md или выберите файл"/>
-                                <Button Grid.Column="1"
+                                        <Button Grid.Column="1"
                                         Content="Обзор…"
                                         Click="BrowseSource_Click"/>
-                            </Grid>
-                        </GroupBox>
+                                    </Grid>
+                                </GroupBox>
 
-                        <GroupBox Header="Папка результата">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBox x:Name="OutputPathBox"
+                                <GroupBox Header="Папка результата">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="OutputPathBox"
                                          Grid.Column="0"/>
-                                <Button Grid.Column="1"
+                                        <Button Grid.Column="1"
                                         Content="Обзор…"
                                         Click="BrowseOutput_Click"/>
-                            </Grid>
-                        </GroupBox>
+                                    </Grid>
+                                </GroupBox>
 
-                        <GroupBox Header="Профиль разметки">
-                            <StackPanel>
-                                <ComboBox x:Name="ProfileCombo"
+                                <GroupBox Header="Профиль разметки">
+                                    <StackPanel>
+                                        <ComboBox x:Name="ProfileCombo"
                                           DisplayMemberPath="Name"
                                           Foreground="#202938"
                                           Background="#FFFFFF"
                                           SelectionChanged="ProfileCombo_SelectionChanged"/>
 
-                                <TextBlock x:Name="ProfileDescription"
+                                        <TextBlock x:Name="ProfileDescription"
                                            TextWrapping="Wrap"
                                            Foreground="{StaticResource MutedBrush}"
                                            Margin="2,8,2,0"/>
 
-                                <DockPanel Margin="0,8,0,0">
-                                    <TextBlock x:Name="ProfilePathLabel"
+                                        <DockPanel Margin="0,8,0,0">
+                                            <TextBlock x:Name="ProfilePathLabel"
                                                Foreground="{StaticResource MutedBrush}"
                                                VerticalAlignment="Center"
                                                TextTrimming="CharacterEllipsis"/>
-                                    <Button DockPanel.Dock="Right"
+                                            <Button DockPanel.Dock="Right"
                                             Content="Открыть профиль"
                                             Click="OpenProfile_Click"/>
-                                </DockPanel>
-                            </StackPanel>
-                        </GroupBox>
+                                        </DockPanel>
+                                    </StackPanel>
+                                </GroupBox>
 
-                        <GroupBox Header="Что создавать">
-                            <WrapPanel>
-                                <CheckBox x:Name="GenerateJsonCheck"
+                                <GroupBox Header="Что создавать">
+                                    <WrapPanel>
+                                        <CheckBox x:Name="GenerateJsonCheck"
                                           Content="Основной JSON"
                                           IsChecked="True"/>
-                                <CheckBox x:Name="GenerateRegistryCheck"
+                                        <CheckBox x:Name="GenerateRegistryCheck"
                                           Content="Реестр ресурсов"
                                           IsChecked="True"/>
-                                <CheckBox x:Name="PreserveRegistryCheck"
+                                        <CheckBox x:Name="PreserveRegistryCheck"
                                           Content="Сохранять заполненные поля реестра"
                                           IsChecked="True"/>
-                                <CheckBox x:Name="StrictModeCheck"
+                                        <CheckBox x:Name="StrictModeCheck"
                                           Content="Строгая проверка (не создавать файлы при ошибках)"
                                           IsChecked="True"/>
-                                <CheckBox x:Name="OpenOutputCheck"
+                                        <CheckBox x:Name="OpenOutputCheck"
                                           Content="Открыть папку после завершения"/>
-                            </WrapPanel>
-                        </GroupBox>
+                                    </WrapPanel>
+                                </GroupBox>
 
-                        <Border Background="#202B3A"
+                                <Border Background="#202B3A"
                                 CornerRadius="8"
                                 Padding="14"
                                 Margin="0,0,0,12">
-                            <StackPanel>
-                                <TextBlock Text="Подсказка"
+                                    <StackPanel>
+                                        <TextBlock Text="Подсказка"
                                            FontWeight="SemiBold"
                                            Foreground="#BBD0FF"/>
-                                <TextBlock
+                                        <TextBlock
                                     Text="Профиль определяет грамматику сценария: теги, типы выборов и допустимые эмоции. Для другого проекта создайте отдельный JSON-профиль — исходные пути и имена файлов не зашиты в программу."
                                     TextWrapping="Wrap"
                                     Foreground="{StaticResource MutedBrush}"
                                     Margin="0,5,0,0"/>
-                            </StackPanel>
-                        </Border>
+                                    </StackPanel>
+                                </Border>
 
-                        <StackPanel Orientation="Horizontal"
-                                    HorizontalAlignment="Left">
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <StackPanel Grid.Row="1"
+                                    Orientation="Horizontal"
+                                    HorizontalAlignment="Left"
+                                    Margin="0,8,0,0">
                             <Button Content="Проверить"
-                                    Width="125"
+                                    Width="105"
                                     Click="Validate_Click"/>
                             <Button Content="Конвертировать"
-                                    Width="165"
+                                    Width="145"
                                     Background="#4967B8"
                                     BorderBrush="#6685DA"
                                     FontWeight="SemiBold"
@@ -450,7 +463,7 @@
                             <Button Content="Открыть результат"
                                     Click="OpenOutput_Click"/>
                         </StackPanel>
-                    </StackPanel>
+                    </Grid>
 
                     <Border Grid.Column="1"
                             Background="#343D4C"
@@ -564,6 +577,11 @@
                                        TextWrapping="Wrap"
                                        Foreground="{StaticResource MutedBrush}"/>
                         </Border>
+
+                        <Button Content="Копировать сводку проверки"
+                                HorizontalAlignment="Left"
+                                Margin="0,10,0,0"
+                                Click="CopySummary_Click"/>
                     </StackPanel>
                 </Grid>
             </TabItem>
@@ -587,6 +605,18 @@
                                 Click="ExportLog_Click"/>
 
                         <Button DockPanel.Dock="Right"
+                                Content="Копировать всё"
+                                Click="CopyAllLog_Click"/>
+
+                        <Button DockPanel.Dock="Right"
+                                Content="Копировать ошибки"
+                                Click="CopyErrorsLog_Click"/>
+
+                        <Button DockPanel.Dock="Right"
+                                Content="Копировать выбранное"
+                                Click="CopySelectedLog_Click"/>
+
+                        <Button DockPanel.Dock="Right"
                                 Content="Очистить"
                                 Click="ClearLog_Click"/>
 
@@ -602,6 +632,8 @@
                              Background="#10141B"
                              Foreground="#DDE3ED"
                              BorderBrush="#343D4C"
+                             SelectionMode="Extended"
+                             PreviewKeyDown="LogList_PreviewKeyDown"
                              ItemsSource="{Binding LogEntries}">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
