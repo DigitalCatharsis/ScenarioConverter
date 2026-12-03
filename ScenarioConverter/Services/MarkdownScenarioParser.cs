@@ -1,4 +1,4 @@
-﻿using ScenarioConverter.Models;
+using ScenarioConverter.Models;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
@@ -31,6 +31,8 @@ public sealed class ParseResult
 
     public JsonArray Sounds { get; } = new();
 
+    public JsonArray AudioEvents { get; } = new();
+
     public JsonArray Gameplay { get; } = new();
 
     public HashSet<string> Speakers { get; } =
@@ -47,6 +49,7 @@ public sealed class ParseResult
 public sealed class MarkdownScenarioParser
 {
     private readonly ConversionProfile _profile;
+    private readonly CharacterCatalog _catalog;
 
     private readonly Regex _attr = new(
         @"([\wА-Яа-яЁё-]+)=""((?:\\.|[^""])*)""",
@@ -73,9 +76,10 @@ public sealed class MarkdownScenarioParser
     private string Tag(string semantic) =>
         _profile.Tags.GetValueOrDefault(semantic, semantic);
 
-    public MarkdownScenarioParser(ConversionProfile profile)
+    public MarkdownScenarioParser(ConversionProfile profile, CharacterCatalog? catalog = null)
     {
         _profile = profile;
+        _catalog = catalog ?? new CharacterCatalog();
 
         if (profile.Tags is null ||
             profile.Tags.Count == 0 ||
@@ -109,13 +113,8 @@ public sealed class MarkdownScenarioParser
                 "В профиле отсутствует одно из обязательных полей.");
         }
 
-        string kinds = string.Join(
-            "|",
-            profile.ChoiceTypes.Select(Regex.Escape));
-
         _choice = new Regex(
-            @"^\s*-\s*\[(?<kind>" + kinds +
-            @")\s+(?<attrs>[^\]]*)\]\s*(?<label>.*)$",
+            @"^\s*-\s*\[(?<kind>[^\s\]]+)\s+(?<attrs>[^\]]*)\]\s*(?<label>.*)$",
             RegexOptions.Compiled);
 
         string tagNames = string.Join(
@@ -582,10 +581,92 @@ public sealed class MarkdownScenarioParser
                                 ["source_line"] = lineNo
                             };
 
-                            _result.Sounds.Add(node.DeepClone());
+                            string? soundId = node["id"]?.ToString();
+                            var existingSound = _result.Sounds.OfType<JsonObject>().FirstOrDefault(x => x["id"]?.ToString() == soundId);
+                            if (existingSound is null || existingSound["type"]?.ToString() == "sound_cue") _result.Sounds.Add(node.DeepClone());
                             Add(node);
                         }
 
+                        break;
+                    }
+
+                case "audio":
+                    {
+                        string id = Get(attributes, "id") ?? "";
+                        string action = (Get(attributes, "действие") ?? "play").Trim().ToLowerInvariant();
+                        string channel = (Get(attributes, "канал") ?? "sfx").Trim().ToLowerInvariant();
+                        string[] actions = ["play", "stop", "fade_in", "fade_out", "crossfade", "set_volume", "duck", "wait", "interrupt"];
+                        string[] channels = ["music", "ambience", "sfx", "voice"];
+                        if (!actions.Contains(action, StringComparer.Ordinal))
+                            AddIssue("ERROR", "AUDIO_ACTION_INVALID", $"Неизвестное аудиодействие '{action}'.", lineNo);
+                        if (!channels.Contains(channel, StringComparer.Ordinal))
+                            AddIssue("ERROR", "AUDIO_CHANNEL_INVALID", $"Неизвестный аудиоканал '{channel}'.", lineNo);
+                        if ((action is "play" or "fade_in" or "crossfade") && string.IsNullOrWhiteSpace(id))
+                            AddIssue("ERROR", "AUDIO_RESOURCE_MISSING", $"Для действия {action} нужен id аудиоресурса.", lineNo);
+                        double volume = 1.0;
+                        if (Get(attributes, "громкость") is string volumeText &&
+                            (!double.TryParse(volumeText, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out volume) || volume < 0 || volume > 1))
+                            AddIssue("ERROR", "AUDIO_VOLUME_INVALID", "Громкость должна быть числом от 0 до 1.", lineNo);
+                        string? loopText = Get(attributes, "повтор");
+                        bool loop = bool.TryParse(loopText, out bool loopValue) && loopValue;
+                        if (loopText is not null && !bool.TryParse(loopText, out _))
+                            AddIssue("ERROR", "AUDIO_BOOLEAN_INVALID", "Поле повтор должно быть true или false.", lineNo);
+                        if (action == "set_volume" && Get(attributes, "громкость") is null)
+                            AddIssue("ERROR", "AUDIO_REQUIRED_FIELD", "Для set_volume укажите громкость.", lineNo);
+                        if (action == "duck" && (Get(attributes, "приглушение") is null || Get(attributes, "длительность_ms") is null))
+                            AddIssue("ERROR", "AUDIO_REQUIRED_FIELD", "Для duck укажите приглушение и длительность_ms.", lineNo);
+                        foreach (string boolField in new[] { "ожидать", "прерывать" })
+                            if (Get(attributes, boolField) is string boolText && !bool.TryParse(boolText, out _))
+                                AddIssue("ERROR", "AUDIO_BOOLEAN_INVALID", $"Поле {boolField} должно быть true или false.", lineNo);
+                        string overlap = (Get(attributes, "поведение") ?? (channel == "sfx" ? "stack" : "replace")).ToLowerInvariant();
+                        if (!new[] { "stack", "replace", "ignore", "queue" }.Contains(overlap, StringComparer.Ordinal))
+                            AddIssue("ERROR", "AUDIO_OVERLAP_INVALID", $"Неизвестная политика наложения '{overlap}'.", lineNo);
+                        if (loop && channel is not ("music" or "ambience"))
+                            AddIssue("WARN", "AUDIO_LOOP_CHANNEL", "Зацикливание обычно предназначено для music или ambience.", lineNo);
+
+                        var node = new JsonObject
+                        {
+                            ["type"] = "audio_command",
+                            ["action"] = action,
+                            ["resource_id"] = string.IsNullOrWhiteSpace(id) ? null : id,
+                            ["channel"] = channel,
+                            ["loop"] = loop,
+                            ["volume"] = volume,
+                            ["fade_in_ms"] = JsonValue.Create(ParseNonNegativeInt(Get(attributes, "fade_in_ms"), "fade_in_ms", lineNo)),
+                            ["fade_out_ms"] = JsonValue.Create(ParseNonNegativeInt(Get(attributes, "fade_out_ms"), "fade_out_ms", lineNo)),
+                            ["priority"] = JsonValue.Create(ParseNonNegativeInt(Get(attributes, "приоритет"), "приоритет", lineNo)),
+                            ["overlap"] = overlap,
+                            ["wait_until_complete"] = bool.TryParse(Get(attributes, "ожидать"), out bool waitValue) && waitValue,
+                            ["interrupt"] = bool.TryParse(Get(attributes, "прерывать"), out bool interruptValue) && interruptValue,
+                            ["duck_volume"] = JsonValue.Create(ParseOptionalDouble(Get(attributes, "приглушение"), "приглушение", lineNo)),
+                            ["duration_ms"] = JsonValue.Create(ParseNonNegativeInt(Get(attributes, "длительность_ms"), "длительность_ms", lineNo)),
+                            ["source_line"] = lineNo
+                        };
+                        _result.AudioEvents.Add(node.DeepClone());
+                        if (!string.IsNullOrWhiteSpace(id))
+                        {
+                            var existing = _result.Sounds.OfType<JsonObject>().FirstOrDefault(x => x["id"]?.ToString() == id);
+                            if (existing is null)
+                            {
+                                _result.Sounds.Add(new JsonObject
+                                {
+                                    ["type"] = "audio_resource",
+                                    ["id"] = id,
+                                    ["description"] = Get(attributes, "описание") ?? id,
+                                    ["category"] = channel,
+                                    ["source_line"] = lineNo
+                                });
+                            }
+                            else if (string.IsNullOrWhiteSpace(existing["category"]?.ToString()))
+                            {
+                                existing["category"] = channel;
+                            }
+                            else if (!string.Equals(existing["category"]!.ToString(), channel, StringComparison.OrdinalIgnoreCase))
+                            {
+                                AddIssue("ERROR", "AUDIO_RESOURCE_CHANNEL_CONFLICT", $"Ресурс '{id}' используется в разных аудиоканалах.", lineNo);
+                            }
+                        }
+                        Add(node);
                         break;
                     }
 
@@ -738,41 +819,36 @@ public sealed class MarkdownScenarioParser
 
         if (speakerMatch.Success)
         {
-            string label = speakerMatch.Groups["label"].Value.Trim();
-
-            string baseName = Regex.Replace(
-                label,
-                @"\s*\([^)]*\)\s*$",
-                "").Trim();
-
-            bool player =
-                _profile.SpeakerRules.Contains("player", StringComparer.Ordinal) &&
-                _profile.PlayerSpeakerLabels.Contains(baseName, StringComparer.Ordinal);
-
-            bool uppercase =
-                _profile.SpeakerRules.Contains("uppercase", StringComparer.Ordinal) &&
-                baseName.Length > 0 &&
-                baseName == baseName.ToUpperInvariant() &&
-                baseName.Any(char.IsLetter);
-
-            if (player || uppercase)
+            string rawLabel = speakerMatch.Groups["label"].Value.Trim();
+            string label = rawLabel;
+            string? explicitId = null;
+            var explicitMatch = Regex.Match(label, @"\s+\{(?<id>CHAR_[A-Za-z0-9_-]+)\}$");
+            if (explicitMatch.Success)
             {
-                string speaker = baseName;
+                explicitId = explicitMatch.Groups["id"].Value;
+                label = label[..explicitMatch.Index].Trim();
+            }
 
+            string baseName = Regex.Replace(label, @"\s*\([^)]*\)\s*$", "").Trim();
+            bool player = _profile.SpeakerRules.Contains("player", StringComparer.Ordinal) &&
+                _profile.PlayerSpeakerLabels.Contains(baseName, StringComparer.OrdinalIgnoreCase);
+            bool uppercase = _profile.SpeakerRules.Contains("uppercase", StringComparer.Ordinal) &&
+                baseName.Length > 0 && baseName == baseName.ToUpperInvariant() && baseName.Any(char.IsLetter);
+
+            CharacterEntry? character = explicitId is null ? _catalog.Resolve(baseName) : _catalog.ResolveById(explicitId);
+            bool catalogMatch = character is not null;
+            if (player || uppercase || catalogMatch || explicitId is not null)
+            {
+                string speaker = character?.CanonicalName ?? baseName;
                 _result.Speakers.Add(speaker);
+                string hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(speaker)))[..10].ToLowerInvariant();
+                string speakerId = explicitId ?? character?.CharacterId ?? _profile.SpeakerIds.GetValueOrDefault(
+                    speaker, _profile.SpeakerIds.GetValueOrDefault(baseName, $"CHAR_{hash}"));
+                bool voice = character?.VoiceOnly == true || speaker.StartsWith("ГОЛОС") ||
+                    speaker.Contains("ГОЛОС") || speaker is "ТЕРМИНАЛ" or "ЭКРАН";
 
-                string hash = Convert.ToHexString(
-                    SHA256.HashData(Encoding.UTF8.GetBytes(speaker)))[..10]
-                    .ToLowerInvariant();
-
-                string speakerId = _profile.SpeakerIds.GetValueOrDefault(
-                    speaker,
-                    $"CHAR_{hash}");
-
-                bool voice =
-                    speaker.StartsWith("ГОЛОС") ||
-                    speaker.Contains("ГОЛОС") ||
-                    speaker is "ТЕРМИНАЛ" or "ЭКРАН";
+                if (!catalogMatch && !player)
+                    AddIssue("WARN", "SPEAKER_NOT_IN_CATALOG", $"Говорящий '{baseName}' использует резервный/явный ID, но отсутствует в каталоге персонажей. Добавьте его туда, чтобы закрепить идентичность и настройки портрета.", lineNo);
 
                 Add(new JsonObject
                 {
@@ -780,14 +856,12 @@ public sealed class MarkdownScenarioParser
                     ["speaker"] = speaker,
                     ["speaker_id"] = speakerId,
                     ["speaker_label"] = label,
+                    ["display_name"] = label,
                     ["emotion"] = emotion,
-                    ["portrait_resource_id"] = voice
-                        ? null
-                        : $"PORTRAIT_{speakerId}_{emotion}",
+                    ["portrait_resource_id"] = voice ? null : $"{(string.IsNullOrWhiteSpace(character?.PortraitPrefix) ? "PORTRAIT" : character!.PortraitPrefix)}_{speakerId}_{emotion}",
                     ["text"] = speakerMatch.Groups["body"].Value,
                     ["source_line"] = lineNo
                 });
-
                 return;
             }
         }
@@ -915,6 +989,22 @@ public sealed class MarkdownScenarioParser
             ["expression"] = expr,
             ["clauses"] = clauses
         };
+    }
+
+    private int? ParseNonNegativeInt(string? raw, string field, int line)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        if (int.TryParse(raw, out int value) && value >= 0) return value;
+        AddIssue("ERROR", "AUDIO_NUMBER_INVALID", $"Поле {field} должно быть целым числом не меньше нуля.", line);
+        return null;
+    }
+
+    private double? ParseOptionalDouble(string? raw, string field, int line)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        if (double.TryParse(raw, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double value) && value >= 0 && value <= 1) return value;
+        AddIssue("ERROR", "AUDIO_NUMBER_INVALID", $"Поле {field} должно быть числом от 0 до 1.", line);
+        return null;
     }
 
     private Dictionary<string, string> ParseAttributes(string raw)
@@ -1239,3 +1329,5 @@ public sealed class MarkdownScenarioParser
         }
     }
 }
+
+

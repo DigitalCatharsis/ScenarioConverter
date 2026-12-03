@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ScenarioConverter Resource Registry 1.1",
+  "type": "object",
+  "required": ["registry_version", "source_file", "resources", "orphaned_resources"],
+  "properties": {
+    "registry_version": { "type": "string" },
+    "source_file": { "type": "string" },
+    "source_sha256": { "type": "string" },
+    "generated_at_utc": { "type": "string", "format": "date-time" },
+    "profile_name": { "type": "string" },
+    "path_mode": { "type": "string", "enum": ["project_relative"] },
+    "resources": { "type": "array", "items": { "$ref": "#/$defs/resource" } },
+    "orphaned_resources": { "type": "array", "items": { "$ref": "#/$defs/resource" } }
+  },
+  "$defs": {
+    "resource": {
+      "type": "object",
+      "required": ["resource_id", "type", "label", "path", "status", "notes"],
+      "properties": {
+        "resource_id": { "type": "string", "minLength": 1 },
+        "type": { "type": "string" },
+        "label": { "type": "string" },
+        "path": { "type": "string" },
+        "status": { "type": "string", "enum": ["unassigned", "planned", "in_progress", "ready", "missing", "orphaned"] },
+        "notes": { "type": "string" },
+        "origin": { "type": "string", "enum": ["markdown", "manual"] },
+        "category": { "type": "string" },
+        "speaker_id": { "type": "string" },
+        "emotion": { "type": "string" },
+        "is_placeholder": { "type": "boolean" },
+        "placeholder_sha256": { "type": "string" },
+        "status_before_orphaned": { "type": ["string", "null"] },
+        "source_line": { "type": "integer", "minimum": 1 }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}

@@ -1,20 +1,16 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
-	<PropertyGroup>
-		<OutputType>WinExe</OutputType>
-		<TargetFramework>net9.0-windows</TargetFramework>
-		<UseWPF>true</UseWPF>
-		<UseWindowsForms>true</UseWindowsForms>
-		<Nullable>enable</Nullable>
-		<ImplicitUsings>enable</ImplicitUsings>
-		<RootNamespace>ScenarioConverter</RootNamespace>
-		<AssemblyName>ScenarioConverter</AssemblyName>
-	</PropertyGroup>
-	<ItemGroup>
-		<None Update="Profiles\**\*.json" CopyToOutputDirectory="PreserveNewest" />
-	</ItemGroup>
-	<ItemGroup>
-		<Compile Update="MainWindow.ResourceValidation.cs">
-			<DependentUpon>MainWindow.xaml</DependentUpon>
-		</Compile>
-	</ItemGroup>
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>ScenarioConverter</RootNamespace>
+    <AssemblyName>ScenarioConverter</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Update="Profiles\**\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Templates\**\*.*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

@@ -1,0 +1,42 @@
+PASS  XAML parses: MainWindow.xaml
+PASS  XAML parses: App.xaml
+PASS  RESONANCE profile declares audio tag
+PASS  profile contains choice types
+PASS  profile contains emotion keys
+PASS  settings stored beside executable
+PASS  unknown choice types reach validation
+PASS  audio commands parsed
+PASS  character catalog resolves aliases
+PASS  explicit speaker ID syntax supported
+PASS  registry label regenerated from parsed description
+PASS  FR001 description attribute retains embedded number and semicolon
+PASS  manual resources preserved
+PASS  orphan resources archived
+PASS  audio events exported
+PASS  Russian text is emitted without Unicode escapes
+PASS  character catalog save preserves Cyrillic
+PASS  profile and settings JSON saves preserve Cyrillic
+PASS  manual registry save preserves Cyrillic
+PASS  all XAML event handlers implemented
+PASS  cell copy implemented
+PASS  resource filters implemented
+PASS  placeholder generation implemented
+PASS  preview updates on cell selection
+PASS  Task.Run does not read WPF checkboxes
+PASS  common and contextual FAQ buttons implemented
+PASS  tab-specific FAQ sections implemented
+PASS  release build script exists
+PASS  transfer and manual test documentation exists
+
+29/29 checks passed
+
+Дополнительные проверки подготовки пакета:
+- MainWindow.xaml и App.xaml успешно разбираются XML-парсером.
+- В MainWindow.xaml обнаружено 40 именованных элементов; повторяющихся x:Name нет.
+- Все 3 JSON-файла, поставляемые в исходном пакете, успешно разбираются JSON-парсером.
+- Все обработчики событий, указанные в XAML, имеют методы в MainWindow.xaml.cs.
+- В трёх выходных JSON сериализация использует UnsafeRelaxedJsonEscaping; ручное сохранение реестра, каталог персонажей, настройки и сохранение копии профиля также сохраняют кириллицу напрямую.
+
+Не выполнено в этой среде:
+- WPF-сборка Release и интерактивное тестирование на Windows. В среде подготовки отсутствуют .NET SDK и Windows Desktop targeting pack.
+- Поэтому 22 сценария из Tests/MANUAL_TEST_MATRIX.md требуют выполнения на Windows после публикации.

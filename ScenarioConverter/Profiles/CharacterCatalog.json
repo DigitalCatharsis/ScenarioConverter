@@ -1,0 +1,57 @@
+{
+  "catalog_version": "1.0",
+  "characters": [
+    {
+      "id": "CHAR_irena_558e72",
+      "script_aliases": [
+        "ИРЕНА",
+        "IRENA"
+      ],
+      "names": {
+        "ru": "Ирена",
+        "en": "Irena",
+        "zh": "伊琳娜"
+      },
+      "presentations": {}
+    },
+    {
+      "id": "CHAR_salvator_829657",
+      "script_aliases": [
+        "САЛЬВАТОР",
+        "SALVATOR"
+      ],
+      "names": {
+        "ru": "Сальватор",
+        "en": "Salvator",
+        "zh": "萨尔瓦托"
+      },
+      "presentations": {}
+    },
+    {
+      "id": "CHAR_gloriya_c3f3f7",
+      "script_aliases": [
+        "ГЛОРИЯ",
+        "GLORIA"
+      ],
+      "names": {
+        "ru": "Глория",
+        "en": "Gloria",
+        "zh": "格洛丽亚"
+      },
+      "presentations": {}
+    },
+    {
+      "id": "CHAR_rem_4f446d",
+      "script_aliases": [
+        "РЕМ",
+        "REM"
+      ],
+      "names": {
+        "ru": "Рем",
+        "en": "Rem",
+        "zh": "雷姆"
+      },
+      "presentations": {}
+    }
+  ]
+}

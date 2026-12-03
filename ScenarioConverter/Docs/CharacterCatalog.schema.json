@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ScenarioConverter Character Catalog",
+  "type": "object",
+  "required": ["characters"],
+  "properties": {
+    "characters": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["characterId", "canonicalName", "displayName", "aliases", "portraitPrefix", "voiceOnly"],
+        "properties": {
+          "characterId": { "type": "string", "pattern": "^CHAR_[A-Za-z0-9_-]+$" },
+          "canonicalName": { "type": "string", "minLength": 1 },
+          "displayName": { "type": "string", "minLength": 1 },
+          "aliases": { "type": "string" },
+          "portraitPrefix": { "type": "string", "pattern": "^[A-Za-z0-9_]+$" },
+          "voiceOnly": { "type": "boolean" },
+          "notes": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
