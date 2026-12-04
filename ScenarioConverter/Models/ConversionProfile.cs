@@ -18,7 +18,8 @@ public sealed class ConversionProfile
         ["if_open"]="ЕСЛИ", ["if_close"]="/ЕСЛИ", ["else"]="ИНАЧЕ",
         ["flag"]="ФЛАГ", ["emotion"]="ЭМОЦИЯ", ["frame"]="КАДР", ["sound"]="ЗВУК", ["audio"]="АУДИО",
         ["gameplay"]="ГЕЙМПЛЕЙ", ["transition"]="ПЕРЕХОД", ["return"]="ВОЗВРАТ",
-        ["director_open"]="РЕЖИССУРА ГЛАВЫ", ["director_close"]="/РЕЖИССУРА ГЛАВЫ"
+        ["director_open"]="РЕЖИССУРА ГЛАВЫ", ["director_close"]="/РЕЖИССУРА ГЛАВЫ",
+        ["cast"]="КАСТ"
     };
     public Dictionary<string, string> SpeakerIds { get; set; } = new();
     public string[] PlayerSpeakerLabels { get; set; } = new[] { "Вы" };

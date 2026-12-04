@@ -51,8 +51,8 @@ public sealed class ConversionService
 
         var document = new JsonObject
         {
-            ["schema_version"] = "1.1.0",
-            ["converter_version"] = "1.1.0",
+            ["schema_version"] = "1.2.0",
+            ["converter_version"] = "1.2.0",
             ["source"] = new JsonObject { ["file_name"] = Path.GetFileName(sourcePath), ["sha256"] = sourceHash, ["encoding"] = "UTF-8" },
             ["profile"] = new JsonObject { ["name"] = profile.Name, ["version"] = profile.ProfileVersion },
             ["statistics"] = new JsonObject
@@ -61,7 +61,9 @@ public sealed class ConversionService
                 ["menus"] = parsed.Menus.Count, ["headings"] = parsed.Headings.Count,
                 ["frames"] = parsed.Frames.Count, ["sounds"] = parsed.Sounds.Count,
                 ["audio_events"] = parsed.AudioEvents.Count, ["gameplay_entries"] = parsed.Gameplay.Count,
-                ["speakers"] = parsed.Speakers.Count, ["explicit_emotions"] = parsed.ExplicitEmotionCount
+                ["speakers"] = parsed.Speakers.Count, ["explicit_emotions"] = parsed.ExplicitEmotionCount,
+                ["cast_sets"] = CountNodeType(parsed.Nodes, "cast"),
+                ["cast_updates"] = CountNodeType(parsed.Nodes, "cast_update")
             },
             ["audio_events"] = parsed.AudioEvents.DeepClone(),
             ["content"] = parsed.Nodes
@@ -136,6 +138,22 @@ public sealed class ConversionService
         {
             if (node?["type"]?.ToString() == "dialogue" && node["portrait_resource_id"] is JsonValue value && value.TryGetValue<string>(out string? id) && !string.IsNullOrWhiteSpace(id))
                 AddResource(id, "portrait", $"{node["speaker_label"]} — {node["emotion"]}", speakerId: node["speaker_id"]?.ToString(), emotion: node["emotion"]?.ToString(), sourceLine: (int?)node["source_line"]);
+
+            if (node?["type"]?.ToString() is "cast" or "cast_update" && node["members"] is JsonArray castMembers)
+            {
+                foreach (var member in castMembers.OfType<JsonObject>())
+                {
+                    string speaker = member["speaker"]?.ToString() ?? member["speaker_id"]?.ToString() ?? "Персонаж";
+                    string speakerId = member["speaker_id"]?.ToString() ?? "";
+                    string prefix = member["portrait_prefix"]?.ToString() ?? "PORTRAIT";
+                    string neutralId = $"{prefix}_{speakerId}_neutral";
+                    AddResource(neutralId, "portrait", $"{speaker} — neutral (каст)", speakerId: speakerId, emotion: "neutral", sourceLine: (int?)member["source_line"]);
+
+                    string? castPortraitId = member["portrait_resource_id"]?.ToString();
+                    if (!string.IsNullOrWhiteSpace(castPortraitId) && !string.Equals(castPortraitId, neutralId, StringComparison.Ordinal))
+                        AddResource(castPortraitId, "portrait", $"{speaker} — {member["emotion"]?.ToString() ?? "каст"}", speakerId: speakerId, emotion: member["emotion"]?.ToString(), sourceLine: (int?)member["source_line"]);
+                }
+            }
         }
 
         foreach (var gp in parsed.Gameplay)
@@ -165,7 +183,7 @@ public sealed class ConversionService
 
         return new JsonObject
         {
-            ["registry_version"] = "1.1.0",
+            ["registry_version"] = "1.2.0",
             ["source_file"] = Path.GetFileName(sourcePath),
             ["source_sha256"] = sourceHash,
             ["generated_at_utc"] = DateTime.UtcNow.ToString("O"),
@@ -188,6 +206,24 @@ public sealed class ConversionService
                 count += CountNodes((JsonArray)node["else"]!);
             }
             if (node?["type"]?.ToString() == "menu") count += CountNodes((JsonArray)node["choices"]!);
+        }
+        return count;
+    }
+
+    private static int CountNodeType(JsonArray nodes, string type)
+    {
+        int count = 0;
+        foreach (var node in nodes)
+        {
+            if (string.Equals(node?["type"]?.ToString(), type, StringComparison.Ordinal))
+                count++;
+            if (node?["type"]?.ToString() == "condition")
+            {
+                count += CountNodeType((JsonArray)node["then"]!, type);
+                count += CountNodeType((JsonArray)node["else"]!, type);
+            }
+            if (node?["type"]?.ToString() == "menu")
+                count += CountNodeType((JsonArray)node["choices"]!, type);
         }
         return count;
     }

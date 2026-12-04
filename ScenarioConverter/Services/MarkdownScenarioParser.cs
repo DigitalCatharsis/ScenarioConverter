@@ -46,6 +46,31 @@ public sealed class ParseResult
     public int ExplicitEmotionCount { get; set; }
 }
 
+internal sealed class CastMemberState
+{
+    public string Speaker { get; set; } = "";
+    public string SpeakerId { get; set; } = "";
+    public string? Position { get; set; }
+    public bool Visible { get; set; }
+
+    public CastMemberState Clone() => new()
+    {
+        Speaker = Speaker,
+        SpeakerId = SpeakerId,
+        Position = Position,
+        Visible = Visible
+    };
+}
+
+internal sealed class CastBranchFrame
+{
+    public Dictionary<string, CastMemberState> Before { get; init; } = new(StringComparer.Ordinal);
+    public HashSet<string> AmbiguousBefore { get; init; } = new(StringComparer.Ordinal);
+    public Dictionary<string, CastMemberState>? Then { get; set; }
+    public HashSet<string>? AmbiguousThen { get; set; }
+    public bool HasElse { get; set; }
+}
+
 public sealed class MarkdownScenarioParser
 {
     private readonly ConversionProfile _profile;
@@ -70,6 +95,9 @@ public sealed class MarkdownScenarioParser
     private JsonObject? _director;
 
     private readonly Stack<(JsonObject Node, JsonArray Active)> _conditions = new();
+    private readonly Stack<CastBranchFrame> _castBranchFrames = new();
+    private Dictionary<string, CastMemberState> _castState = new(StringComparer.Ordinal);
+    private HashSet<string> _ambiguousCastSpeakers = new(StringComparer.Ordinal);
 
     private ParseResult _result = new();
 
@@ -140,6 +168,10 @@ public sealed class MarkdownScenarioParser
         _menu = null;
         _director = null;
         _conditions.Clear();
+        _castBranchFrames.Clear();
+        _castState = new Dictionary<string, CastMemberState>(StringComparer.Ordinal);
+        _ambiguousCastSpeakers = new HashSet<string>(StringComparer.Ordinal);
+        _castInitialized = false;
 
         var lines = markdown
             .TrimStart('\uFEFF')
@@ -315,6 +347,17 @@ public sealed class MarkdownScenarioParser
                 continue;
             }
 
+            if (TryParseCastBlock(lines, ref i, lineNo, s))
+            {
+                continue;
+            }
+
+            if (s == $"[/{Tag("cast")}]")
+            {
+                AddIssue("ERROR", "CAST_CLOSE_WITHOUT_OPEN", "Закрывающий тег [/КАСТ] без открывающего блока.", lineNo);
+                continue;
+            }
+
             if (s.StartsWith($"[{Tag("menu_open")} ") && s.EndsWith(']'))
             {
                 var attributes = ParseAttributes(
@@ -454,6 +497,439 @@ public sealed class MarkdownScenarioParser
         ValidateIds();
 
         return result;
+    }
+
+    private bool TryParseCastBlock(string[] lines, ref int index, int lineNo, string trimmedLine)
+    {
+        string castTag = Regex.Escape(Tag("cast"));
+        var open = Regex.Match(trimmedLine, "^\\[" + castTag + @":\s*(?<action>установить|обновить)\]$", RegexOptions.IgnoreCase);
+        if (!open.Success)
+            return false;
+
+        string action = open.Groups["action"].Value.Equals("установить", StringComparison.OrdinalIgnoreCase)
+            ? "set"
+            : "update";
+        int openLine = lineNo;
+        var rawMembers = new List<(string Text, int Line)>();
+        bool closed = false;
+        string closeTag = $"[/{Tag("cast")}]";
+
+        for (int i = index + 1; i < lines.Length; i++)
+        {
+            string candidate = lines[i].Trim();
+            if (candidate == closeTag)
+            {
+                index = i;
+                closed = true;
+                break;
+            }
+
+            if (Regex.IsMatch(candidate, "^\\[" + castTag + @":", RegexOptions.IgnoreCase))
+            {
+                AddIssue("ERROR", "CAST_NESTED_BLOCK", "Блоки [КАСТ] нельзя вкладывать друг в друга.", i + 1);
+                continue;
+            }
+
+            if (candidate.Length > 0)
+                rawMembers.Add((candidate, i + 1));
+        }
+
+        if (!closed)
+        {
+            AddIssue("ERROR", "CAST_UNCLOSED_BLOCK", "Блок [КАСТ] не закрыт тегом [/КАСТ].", openLine);
+            index = lines.Length - 1;
+        }
+
+        int errorsBeforeBlock = _result.Issues.Count(x => x.Severity == "ERROR");
+        var parsedMembers = new List<JsonObject>();
+        var operations = new List<CastOperation>();
+        foreach (var raw in rawMembers)
+        {
+            if (!TryParseCastMember(raw.Text, raw.Line, out var operation))
+                continue;
+            operations.Add(operation!);
+        }
+
+        ApplyCastBlock(action, operations, openLine, parsedMembers, errorsBeforeBlock);
+
+        var node = new JsonObject
+        {
+            ["type"] = action == "set" ? "cast" : "cast_update",
+            ["action"] = action,
+            ["members"] = new JsonArray(parsedMembers.Select(x => (JsonNode?)x).ToArray()),
+            ["source_line"] = openLine,
+            ["source_end_line"] = closed ? index + 1 : null
+        };
+        Add(node);
+        return true;
+    }
+
+    private sealed class CastOperation
+    {
+        public string Speaker { get; init; } = "";
+        public string SpeakerId { get; init; } = "";
+        public string? Position { get; init; }
+        public bool? Visible { get; init; }
+        public string? Transition { get; init; }
+        public string? Emotion { get; init; }
+        public string? PortraitResourceId { get; init; }
+        public string PortraitPrefix { get; init; } = "PORTRAIT";
+        public int Line { get; init; }
+    }
+
+    private bool TryParseCastMember(string line, int lineNo, out CastOperation? operation)
+    {
+        operation = null;
+        if (!line.StartsWith("-", StringComparison.Ordinal))
+        {
+            AddIssue("ERROR", "CAST_MEMBER_FORMAT", "Строка участника [КАСТ] должна начинаться с '-'.", lineNo);
+            return false;
+        }
+
+        string body = line[1..].Trim();
+        var attributes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string part in SplitCastAttributes(body))
+        {
+            var match = Regex.Match(part.Trim(),
+                "^(?<key>[\\wА-Яа-яЁё-]+)\\s*=\\s*(?:\"(?<quoted>(?:\\\\.|[^\"])*)\"|(?<bare>[^;]+))$");
+            if (!match.Success)
+            {
+                AddIssue("ERROR", "CAST_ATTRIBUTE_FORMAT", $"Некорректный атрибут состава: '{part.Trim()}'. Ожидается key=value.", lineNo);
+                return false;
+            }
+
+            string key = match.Groups["key"].Value.Trim();
+            string value = match.Groups["quoted"].Success
+                ? match.Groups["quoted"].Value.Replace("\\\"", "\"").Replace("\\\\", "\\")
+                : match.Groups["bare"].Value.Trim();
+
+            if (!attributes.TryAdd(key, value))
+            {
+                AddIssue("ERROR", "CAST_ATTRIBUTE_DUPLICATE", $"Атрибут '{key}' указан дважды.", lineNo);
+                return false;
+            }
+        }
+
+        string? speakerName = attributes.GetValueOrDefault("speaker");
+        if (string.IsNullOrWhiteSpace(speakerName))
+        {
+            AddIssue("ERROR", "CAST_SPEAKER_REQUIRED", "У участника состава отсутствует speaker.", lineNo);
+            return false;
+        }
+
+        var knownAttributes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "speaker", "position", "visible", "transition", "emotion", "portrait_resource_id"
+        };
+        foreach (string key in attributes.Keys.Where(k => !knownAttributes.Contains(k)))
+            AddIssue("ERROR", "CAST_ATTRIBUTE_UNKNOWN", $"Неизвестный атрибут состава '{key}'.", lineNo);
+
+        if (!TryResolveCastSpeaker(speakerName, lineNo, out string canonicalName, out string speakerId, out bool voiceOnly, out string portraitPrefix))
+            return false;
+
+        if (voiceOnly)
+        {
+            AddIssue("ERROR", "CAST_VOICE_ONLY", $"Персонаж '{speakerName}' обозначен как голосовой и не может иметь портрет в составе.", lineNo);
+            return false;
+        }
+
+        string? position = attributes.GetValueOrDefault("position");
+        if (position is not null && !Regex.IsMatch(position, @"^[A-Za-z][A-Za-z0-9_-]*$"))
+        {
+            AddIssue("ERROR", "CAST_POSITION_FORMAT", $"Некорректный ключ позиции '{position}'. Используйте латиницу, цифры, '_' или '-'.", lineNo);
+            return false;
+        }
+
+        bool? visible = null;
+        if (attributes.TryGetValue("visible", out string? visibleText))
+        {
+            if (!bool.TryParse(visibleText, out bool parsedVisible))
+            {
+                AddIssue("ERROR", "CAST_VISIBLE_INVALID", $"visible должен быть true или false, получено '{visibleText}'.", lineNo);
+                return false;
+            }
+            visible = parsedVisible;
+        }
+
+        string? emotion = attributes.GetValueOrDefault("emotion");
+        if (emotion is not null && !_profile.EmotionKeys.Contains(emotion, StringComparer.Ordinal))
+        {
+            AddIssue("ERROR", "CAST_EMOTION_INVALID", $"Эмоция '{emotion}' отсутствует в каноническом словаре профиля.", lineNo);
+            return false;
+        }
+
+        operation = new CastOperation
+        {
+            Speaker = canonicalName,
+            SpeakerId = speakerId,
+            Position = position,
+            Visible = visible,
+            Transition = attributes.GetValueOrDefault("transition"),
+            Emotion = emotion,
+            PortraitResourceId = attributes.GetValueOrDefault("portrait_resource_id"),
+            PortraitPrefix = portraitPrefix,
+            Line = lineNo
+        };
+        return true;
+    }
+
+    private static IEnumerable<string> SplitCastAttributes(string value)
+    {
+        var parts = new List<string>();
+        var current = new StringBuilder();
+        bool quoted = false;
+        bool escaped = false;
+        foreach (char ch in value)
+        {
+            if (escaped)
+            {
+                current.Append(ch);
+                escaped = false;
+                continue;
+            }
+            if (ch == '\\' && quoted)
+            {
+                current.Append(ch);
+                escaped = true;
+                continue;
+            }
+            if (ch == '"')
+            {
+                quoted = !quoted;
+                current.Append(ch);
+                continue;
+            }
+            if (ch == ';' && !quoted)
+            {
+                parts.Add(current.ToString());
+                current.Clear();
+                continue;
+            }
+            current.Append(ch);
+        }
+        parts.Add(current.ToString());
+        return parts.Where(x => !string.IsNullOrWhiteSpace(x));
+    }
+
+    private bool TryResolveCastSpeaker(string rawName, int line, out string canonicalName, out string speakerId, out bool voiceOnly, out string portraitPrefix)
+    {
+        canonicalName = rawName.Trim();
+        speakerId = "";
+        voiceOnly = false;
+        portraitPrefix = "PORTRAIT";
+
+        CharacterEntry? character = _catalog.Resolve(rawName);
+        if (character is not null)
+        {
+            canonicalName = character.CanonicalName;
+            speakerId = character.CharacterId;
+            voiceOnly = character.VoiceOnly;
+            portraitPrefix = string.IsNullOrWhiteSpace(character.PortraitPrefix) ? "PORTRAIT" : character.PortraitPrefix;
+            return true;
+        }
+
+        var pair = _profile.SpeakerIds.FirstOrDefault(x =>
+            string.Equals(x.Key, rawName.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (!string.IsNullOrWhiteSpace(pair.Key) && !string.IsNullOrWhiteSpace(pair.Value))
+        {
+            canonicalName = pair.Key;
+            speakerId = pair.Value;
+            voiceOnly = canonicalName.StartsWith("ГОЛОС", StringComparison.OrdinalIgnoreCase) ||
+                canonicalName.Contains("ГОЛОС", StringComparison.OrdinalIgnoreCase) ||
+                canonicalName is "ТЕРМИНАЛ" or "ЭКРАН";
+            return true;
+        }
+
+        string? playerLabel = _profile.PlayerSpeakerLabels.FirstOrDefault(x =>
+            string.Equals(x, rawName.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (playerLabel is not null && _profile.SpeakerIds.TryGetValue(playerLabel, out string? playerId))
+        {
+            canonicalName = playerLabel;
+            speakerId = playerId;
+            return true;
+        }
+
+        AddIssue("ERROR", "CAST_UNKNOWN_SPEAKER", $"Персонаж '{rawName}' не найден в каталоге и SpeakerIds профиля. Добавьте его в каталог/профиль; конвертер не создаёт ID автоматически для состава.", line);
+        return false;
+    }
+
+    private void ApplyCastBlock(string action, List<CastOperation> operations, int blockLine, List<JsonObject> outputMembers, int errorsBeforeBlock)
+    {
+        var candidate = action == "set"
+            ? new Dictionary<string, CastMemberState>(StringComparer.Ordinal)
+            : CloneCastState(_castState);
+        var seenInBlock = new HashSet<string>(StringComparer.Ordinal);
+
+        if (action == "update" && !_castInitialized)
+        {
+            AddIssue("ERROR", "CAST_UPDATE_BEFORE_SET", "[КАСТ: обновить] встречен до первого [КАСТ: установить].", blockLine);
+            return;
+        }
+
+        foreach (var operation in operations)
+        {
+            if (!seenInBlock.Add(operation.SpeakerId))
+            {
+                AddIssue("ERROR", "CAST_MEMBER_DUPLICATE", $"Персонаж '{operation.Speaker}' указан в блоке несколько раз.", operation.Line);
+                continue;
+            }
+
+            bool exists = candidate.TryGetValue(operation.SpeakerId, out var current);
+            bool ambiguous = _ambiguousCastSpeakers.Contains(operation.SpeakerId);
+
+            if (action == "set")
+            {
+                bool visible = operation.Visible ?? true;
+                if (visible && string.IsNullOrWhiteSpace(operation.Position))
+                {
+                    AddIssue("ERROR", "CAST_POSITION_REQUIRED", $"Для видимого персонажа '{operation.Speaker}' в начальном составе обязательна position.", operation.Line);
+                    continue;
+                }
+                candidate[operation.SpeakerId] = new CastMemberState
+                {
+                    Speaker = operation.Speaker,
+                    SpeakerId = operation.SpeakerId,
+                    Position = operation.Position,
+                    Visible = visible
+                };
+            }
+            else
+            {
+                if (!exists && !ambiguous && operation.Visible != true)
+                {
+                    AddIssue("ERROR", "CAST_UPDATE_UNKNOWN_MEMBER", $"Персонаж '{operation.Speaker}' ещё не добавлен в визуальный состав. Для первого появления укажите visible=true и position.", operation.Line);
+                    continue;
+                }
+
+                if (!exists && ambiguous && operation.Visible != true)
+                {
+                    AddIssue("WARN", "CAST_BRANCH_STATE_AMBIGUOUS", $"Состояние '{operation.Speaker}' различается между ветками условия. Для однозначного изменения укажите visible=true и position либо задайте новый [КАСТ: установить].", operation.Line);
+                    continue;
+                }
+
+                if (!exists && operation.Visible == true && string.IsNullOrWhiteSpace(operation.Position))
+                {
+                    AddIssue("ERROR", "CAST_POSITION_REQUIRED", $"Для первого появления '{operation.Speaker}' обязательна position.", operation.Line);
+                    continue;
+                }
+
+                if (exists && operation.Visible == true && !current!.Visible &&
+                    string.IsNullOrWhiteSpace(operation.Position) && string.IsNullOrWhiteSpace(current.Position))
+                {
+                    AddIssue("ERROR", "CAST_POSITION_REQUIRED", $"Для возвращения '{operation.Speaker}' нет сохранённой позиции; укажите position.", operation.Line);
+                    continue;
+                }
+
+                current ??= new CastMemberState { Speaker = operation.Speaker, SpeakerId = operation.SpeakerId, Visible = false };
+
+                if (operation.Visible == true && current.Visible &&
+                    (operation.Position is null || string.Equals(operation.Position, current.Position, StringComparison.Ordinal)))
+                    AddIssue("WARN", "CAST_ALREADY_VISIBLE", $"Портрет '{operation.Speaker}' уже видим; повторное visible=true избыточно.", operation.Line);
+                if (operation.Visible == false && !current.Visible)
+                    AddIssue("WARN", "CAST_ALREADY_HIDDEN", $"Портрет '{operation.Speaker}' уже скрыт; повторное visible=false избыточно.", operation.Line);
+
+                if (operation.Position is not null)
+                {
+                    if (!current.Visible && operation.Visible != true)
+                        AddIssue("WARN", "CAST_MOVE_HIDDEN", $"Позиция скрытого персонажа '{operation.Speaker}' меняется без visible=true; портрет останется скрытым.", operation.Line);
+                    current.Position = operation.Position;
+                }
+
+                if (operation.Visible.HasValue)
+                    current.Visible = operation.Visible.Value;
+
+                current.Speaker = operation.Speaker;
+                current.SpeakerId = operation.SpeakerId;
+                candidate[operation.SpeakerId] = current;
+            }
+
+            var member = new JsonObject
+            {
+                ["speaker"] = operation.Speaker,
+                ["speaker_id"] = operation.SpeakerId
+            };
+            if (operation.Position is not null) member["position"] = operation.Position;
+            if (operation.Visible.HasValue) member["visible"] = operation.Visible.Value;
+            else if (action == "set") member["visible"] = true;
+            if (operation.Transition is not null) member["transition"] = operation.Transition;
+            member["portrait_prefix"] = operation.PortraitPrefix;
+            if (operation.Emotion is not null)
+            {
+                member["emotion"] = operation.Emotion;
+                member["portrait_resource_id"] = operation.PortraitResourceId ?? $"{operation.PortraitPrefix}_{operation.SpeakerId}_{operation.Emotion}";
+            }
+            else if (action == "set")
+            {
+                member["emotion"] = "neutral";
+                member["portrait_resource_id"] = operation.PortraitResourceId ?? $"{operation.PortraitPrefix}_{operation.SpeakerId}_neutral";
+            }
+            else if (operation.PortraitResourceId is not null)
+            {
+                member["portrait_resource_id"] = operation.PortraitResourceId;
+            }
+            member["source_line"] = operation.Line;
+            outputMembers.Add(member);
+        }
+
+        var collisions = candidate.Values
+            .Where(x => x.Visible && !string.IsNullOrWhiteSpace(x.Position))
+            .GroupBy(x => x.Position!, StringComparer.Ordinal)
+            .Where(g => g.Count() > 1)
+            .ToList();
+        foreach (var collision in collisions)
+            AddIssue("ERROR", "CAST_POSITION_COLLISION", $"Позиция '{collision.Key}' одновременно занята несколькими видимыми персонажами: {string.Join(", ", collision.Select(x => x.Speaker))}.", blockLine);
+
+        int errorsAfter = _result.Issues.Count(x => x.Severity == "ERROR");
+        if (errorsAfter == errorsBeforeBlock && collisions.Count == 0)
+        {
+            _castState = candidate;
+            if (action == "set")
+            {
+                _ambiguousCastSpeakers.Clear();
+                _castInitialized = true;
+            }
+            else
+            {
+                foreach (string resolvedSpeakerId in seenInBlock)
+                    _ambiguousCastSpeakers.Remove(resolvedSpeakerId);
+            }
+        }
+    }
+
+    private bool _castInitialized;
+
+    private static Dictionary<string, CastMemberState> CloneCastState(Dictionary<string, CastMemberState> source) =>
+        source.ToDictionary(x => x.Key, x => x.Value.Clone(), StringComparer.Ordinal);
+
+    private void MergeCastBranchStates(
+        Dictionary<string, CastMemberState> left,
+        HashSet<string> leftAmbiguous,
+        Dictionary<string, CastMemberState> right,
+        HashSet<string> rightAmbiguous,
+        int line)
+    {
+        var merged = new Dictionary<string, CastMemberState>(StringComparer.Ordinal);
+        var ambiguous = new HashSet<string>(leftAmbiguous, StringComparer.Ordinal);
+        ambiguous.UnionWith(rightAmbiguous);
+        var allIds = left.Keys.Union(right.Keys, StringComparer.Ordinal).ToList();
+        foreach (string id in allIds)
+        {
+            bool inLeft = left.TryGetValue(id, out var l);
+            bool inRight = right.TryGetValue(id, out var r);
+            if (inLeft && inRight && l!.Visible == r!.Visible &&
+                string.Equals(l.Position, r.Position, StringComparison.Ordinal) &&
+                string.Equals(l.Speaker, r.Speaker, StringComparison.Ordinal))
+            {
+                merged[id] = l.Clone();
+            }
+            else
+            {
+                ambiguous.Add(id);
+                AddIssue("WARN", "CAST_BRANCH_STATE_DIVERGENCE", $"В разных ветках условия визуальное состояние персонажа '{(l?.Speaker ?? r?.Speaker ?? id)}' различается. Последующие команды должны явно задавать видимость и позицию.", line);
+            }
+        }
+        _castState = merged;
+        _ambiguousCastSpeakers = ambiguous;
     }
 
     private void ParseLineWithTags(string line, int lineNo)
@@ -899,6 +1375,12 @@ public sealed class MarkdownScenarioParser
 
         Add(node);
 
+        _castBranchFrames.Push(new CastBranchFrame
+        {
+            Before = CloneCastState(_castState),
+            AmbiguousBefore = new HashSet<string>(_ambiguousCastSpeakers, StringComparer.Ordinal)
+        });
+
         _conditions.Push((node, (JsonArray)node["then"]!));
 
         _current = (JsonArray)node["then"]!;
@@ -918,6 +1400,23 @@ public sealed class MarkdownScenarioParser
         }
 
         var condition = _conditions.Pop();
+
+        if (_castBranchFrames.Count > 0)
+        {
+            var castFrame = _castBranchFrames.Peek();
+            if (castFrame.HasElse)
+            {
+                AddIssue("ERROR", "CAST_BRANCH_DUPLICATE_ELSE", "Условие содержит более одной ветки [ИНАЧЕ].", line);
+            }
+            else
+            {
+                castFrame.Then = CloneCastState(_castState);
+                castFrame.AmbiguousThen = new HashSet<string>(_ambiguousCastSpeakers, StringComparer.Ordinal);
+                castFrame.HasElse = true;
+                _castState = CloneCastState(castFrame.Before);
+                _ambiguousCastSpeakers = new HashSet<string>(castFrame.AmbiguousBefore, StringComparer.Ordinal);
+            }
+        }
 
         _conditions.Push((
             condition.Node,
@@ -940,6 +1439,18 @@ public sealed class MarkdownScenarioParser
         }
 
         _conditions.Pop();
+
+        if (_castBranchFrames.Count > 0)
+        {
+            var castFrame = _castBranchFrames.Pop();
+            var thenState = castFrame.HasElse && castFrame.Then is not null
+                ? castFrame.Then
+                : castFrame.Before;
+            var thenAmbiguous = castFrame.HasElse && castFrame.AmbiguousThen is not null
+                ? castFrame.AmbiguousThen
+                : castFrame.AmbiguousBefore;
+            MergeCastBranchStates(thenState, thenAmbiguous, _castState, _ambiguousCastSpeakers, line);
+        }
 
         SetCurrent();
     }

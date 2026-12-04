@@ -1,7 +1,7 @@
 {
   "Name": "RESONANCE Markdown",
-  "Description": "Профиль разметки RESONANCE: русскоязычные сценарные теги, вложенные меню, условия, игровые переходы и закрытый словарь эмоций.",
-  "ProfileVersion": "1.1.0",
+  "Description": "Профиль RESONANCE Markdown: меню, условия, игровые переходы, эмоции, аудио и управление составом портретов.",
+  "ProfileVersion": "1.2.0",
   "ChoiceTypes": [
     "ВОПРОС",
     "ВОПРОС_ПОДМЕНЮ",
@@ -62,7 +62,8 @@
     "return": "ВОЗВРАТ",
     "director_open": "РЕЖИССУРА ГЛАВЫ",
     "director_close": "/РЕЖИССУРА ГЛАВЫ",
-    "audio": "АУДИО"
+    "audio": "АУДИО",
+    "cast": "КАСТ"
   },
   "ContentStartHeading": "## Первая часть Акта I",
   "ContentEndHeading": "",
